@@ -19,3 +19,9 @@ desktop.ini
 # Secrets
 *.key
 *.pem
+.env
+.env.*
+*.log
+build/
+node_modules/
+__pycache__/
