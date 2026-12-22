@@ -6,7 +6,7 @@
 ; ============================================================
 
 #define AppName "WinLog Analyzer"
-#define AppVersion "1.13.0"
+#define AppVersion "1.13.1"
 #define AppPublisher "heiphaistos44"
 #define AppExe "WinLogAnalyzer.exe"
 
