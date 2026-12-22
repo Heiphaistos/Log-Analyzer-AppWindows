@@ -44,7 +44,7 @@ public partial class UpdateWindow : Window
         {
             var path = await _updater.DownloadAsync(_info, new Progress<double>(p => Progress.Value = p), _cts.Token);
             StatusText.Text = "Vérification réussie. Installation en cours…";
-            AppUpdater.LaunchInstaller(path);
+            AppUpdater.LaunchInstaller(path, _info);
             Application.Current.Shutdown();
         }
         catch (OperationCanceledException) { }

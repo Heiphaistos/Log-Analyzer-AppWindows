@@ -130,7 +130,17 @@ public sealed class AppUpdater
     /// <summary>Telecharge l'installateur, controle taille + SHA-256, retourne son chemin.</summary>
     public async Task<string> DownloadAsync(UpdateInfo info, IProgress<double>? progress = null, CancellationToken ct = default)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "WinLogAnalyzer-update");
+        // L'installateur hérite de l'élévation (app requireAdministrator) : dans une copie installée sous
+        // Program Files, on le pose dans le dossier de l'app (écriture admin seulement), pas dans %TEMP%
+        // où un processus non élevé pourrait le remplacer entre le contrôle SHA-256 et le lancement.
+        var appDir = Environment.ProcessPath is { } exe ? Path.GetDirectoryName(Path.GetFullPath(exe)) : null;
+        string dir;
+        if (IsInstalledCopy() && appDir != null && UnderProgramFiles(appDir))
+        {
+            dir = Path.Combine(appDir, "maj");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+        else dir = Directory.CreateTempSubdirectory("WinLogAnalyzer-update-").FullName;
         Directory.CreateDirectory(dir);
         var path = Path.Combine(dir, $"WinLogAnalyzer-Setup-{info.Version}.exe");
         try
@@ -182,10 +192,20 @@ public sealed class AppUpdater
         => Environment.ProcessPath is { } p && File.Exists(Path.Combine(Path.GetDirectoryName(p)!, "unins000.exe"));
 
     /// <summary>Lance l'installateur en silence (l'appelant doit ensuite quitter l'application).</summary>
-    public static void LaunchInstaller(string setupPath)
-        => System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setupPath,
+    private static bool UnderProgramFiles(string dir)
+    {
+        foreach (var root in new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86) })
+            if (!string.IsNullOrEmpty(root) && dir.StartsWith(root.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) return true;
+        return false;
+    }
+
+    public static void LaunchInstaller(string setupPath, UpdateInfo info)
+    {
+        VerifyFile(setupPath, info); // revérifié juste avant le lancement (le fichier a pu changer depuis)
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setupPath,
             "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS")
         { UseShellExecute = true }); // UseShellExecute : l'installateur demande son elevation (UAC)
+    }
 
     private static void Delete(string path)
     {
