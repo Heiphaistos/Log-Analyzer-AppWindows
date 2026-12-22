@@ -201,7 +201,11 @@ public sealed class AppUpdater
 
     public static void LaunchInstaller(string setupPath, UpdateInfo info)
     {
-        VerifyFile(setupPath, info); // revérifié juste avant le lancement (le fichier a pu changer depuis)
+        // Fichier verrouillé en écriture/suppression pendant la vérification ET le lancement : plus de fenêtre où un
+        // processus non élevé remplacerait l'installateur vérifié (il est lancé élevé).
+        using var verrou = new FileStream(setupPath, FileMode.Open, FileAccess.Read, FileShare.Read);
+        if (verrou.Length != info.Size || Convert.ToHexString(SHA256.HashData(verrou)).ToLowerInvariant() != info.Sha256)
+            throw new UpdateException("Installateur modifie depuis le telechargement : mise a jour refusee.");
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(setupPath,
             "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS")
         { UseShellExecute = true }); // UseShellExecute : l'installateur demande son elevation (UAC)
